@@ -24,6 +24,7 @@ import noVagueRefusalAssertion from "./rules/no-vague-refusal-assertion.mjs";
 import requireRefusalTest from "./rules/require-refusal-test.mjs";
 import refusalAssertsNoSideEffect from "./rules/refusal-asserts-no-side-effect.mjs";
 import noStubAnswersEverything from "./rules/no-stub-answers-everything.mjs";
+import noTestTimeoutOverride from "./rules/no-test-timeout-override.mjs";
 import noForbiddenImports from "./rules/no-forbidden-imports.mjs";
 import noForwardingClass from "./rules/no-forwarding-class.mjs";
 import noHybridClass from "./rules/no-hybrid-class.mjs";
@@ -82,6 +83,7 @@ const rules = {
   "require-refusal-test": requireRefusalTest,
   "refusal-asserts-no-side-effect": refusalAssertsNoSideEffect,
   "no-stub-answers-everything": noStubAnswersEverything,
+  "no-test-timeout-override": noTestTimeoutOverride,
   "no-forwarding-class": noForwardingClass,
   "no-hybrid-class": noHybridClass,
   "no-inline-styles": noInlineStyles,
@@ -136,6 +138,7 @@ export const OPT_IN_RULES = [
   "require-refusal-test",
   "refusal-asserts-no-side-effect",
   "no-stub-answers-everything",
+  "no-test-timeout-override",
   "no-io-in-view",
   "no-row-types-outside-models",
   "prefer-api-error",
