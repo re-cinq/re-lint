@@ -47,6 +47,36 @@ ruleTester.run("no-test-timeout-override", rule, {
   ].map(([code, timeout]) => ({ filename, code, errors: raised(timeout) })),
 });
 
+ruleTester.run("no-test-timeout-override reads a constant of the file", rule, {
+  valid: [
+    `const QUICK_MS = 2000; it("adds", async () => {}, QUICK_MS);`,
+    `const QUICK_MS = 5_000; it("adds", { timeout: QUICK_MS }, async () => {});`,
+    `const QUICK_MS = 1000; describe("sum", () => { beforeEach(async () => {}, QUICK_MS); });`,
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    [`const SLOW_MS = 15000; it("adds", async () => {}, SLOW_MS);`, "15000"],
+    [
+      `const SLOW_MS = 60_000; describe("sum", () => { it("adds", async () => {}, SLOW_MS); });`,
+      "60000",
+    ],
+    [
+      `const SLOW_MS = 20000; it("adds", { timeout: SLOW_MS }, async () => {});`,
+      "20000",
+    ],
+    [`const SLOW_MS = 20000; vi.setConfig({ testTimeout: SLOW_MS });`, "20000"],
+    [
+      `const BASE_MS = 4000; const SLOW_MS = BASE_MS; it("adds", async () => {}, SLOW_MS);`,
+      null,
+    ],
+  ].map(([code, timeout]) => ({
+    filename,
+    code,
+    errors: timeout
+      ? raised(timeout)
+      : [{ messageId: "unreadable", data: { max: "5000" } }],
+  })),
+});
+
 ruleTester.run("no-test-timeout-override on a value it cannot read", rule, {
   valid: [],
   invalid: [
@@ -54,6 +84,10 @@ ruleTester.run("no-test-timeout-override on a value it cannot read", rule, {
     `it("adds", async () => {}, 60 * 1000);`,
     `it("adds", { timeout: SLOW }, async () => {});`,
     `vi.setConfig({ testTimeout: SLOW });`,
+    `let SLOW = 1000; it("adds", async () => {}, SLOW);`,
+    `import { SLOW } from "./limits.js"; it("adds", async () => {}, SLOW);`,
+    `const SLOW = 60 * 1000; it("adds", async () => {}, SLOW);`,
+    `const { SLOW } = limits; it("adds", async () => {}, SLOW);`,
   ].map((code) => ({
     filename,
     code,

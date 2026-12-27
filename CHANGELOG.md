@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1
+
+- `no-test-timeout-override` reads a timeout named by a `const NAME = 15000` of the same file as that number, so a repository whose lint forbids a bare number in a test is judged by the value and not reported wholesale. An import, a `let` and a computed value are still reported as unreadable.
+
 ## 1.16.0
 
 - New rule `no-test-timeout-override`, opt-in: a test may not raise its own timeout above the limit. It reports a timeout over `max` ms (default 5000) given as the last argument or the `timeout` option of `it`, `test` or `describe` in any chained form (`.only`, `.each(...)`, `.extend(...)`), as the second argument of `beforeEach`, `beforeAll`, `afterEach` or `afterAll`, in `vi.setConfig({ testTimeout, hookTimeout })` or in `jest.setTimeout`. A value that is not a number literal is reported as well. It is built from tests that took 24 seconds each because the client under test paused a second between writes, and passed because each carried `60_000` as its last argument. Scope it with `files:` to the suites that must stay fast.

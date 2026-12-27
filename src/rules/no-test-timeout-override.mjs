@@ -15,8 +15,10 @@
  * - `vi.setConfig({ testTimeout, hookTimeout })` and `jest.setTimeout(n)`.
  *
  * A number at or under `max` (default 5000, vitest's own default) is allowed:
- * lowering the limit is no escape. A value that is not a number literal is
- * reported too, since nothing can hold it to the limit.
+ * lowering the limit is no escape. A timeout named by a `const NAME = 15000`
+ * of the same file is read as that number. Any other value (an import, a
+ * `let`, a computed number) is reported too, since nothing can hold it to
+ * the limit.
  *
  * Opt-in and detect-only. Scope it with `files:` to the suites that must stay
  * fast; a suite that does real waits (a database, a container) keeps its own
@@ -115,7 +117,52 @@ function timeoutsOf(node) {
 }
 
 function isNumber(node) {
-  return node.type === "Literal" && typeof node.value === "number";
+  return node?.type === "Literal" && typeof node.value === "number";
+}
+
+function variableNamed(scope, name) {
+  for (let current = scope; current; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable) {
+      return variable;
+    }
+  }
+
+  return null;
+}
+
+function isPlainConst(definition) {
+  return (
+    definition.type === "Variable" &&
+    definition.parent.kind === "const" &&
+    definition.node.id.type === "Identifier"
+  );
+}
+
+/** The one declaration behind a name, when it is a plain `const NAME = ...`; a `let`, an import, a destructured name or a redeclared one is null. */
+function constDeclarationOf(identifier, scope) {
+  const definitions = variableNamed(scope, identifier.name)?.defs ?? [];
+  const [definition] = definitions;
+
+  return definitions.length === 1 && isPlainConst(definition)
+    ? definition.node
+    : null;
+}
+
+/** The number a `const NAME = 15000` of the file stands for; anything else is null. */
+function constantNumber(identifier, scope) {
+  const init = constDeclarationOf(identifier, scope)?.init;
+
+  return isNumber(init) ? init : null;
+}
+
+/** The number literal a timeout is, written in place or as a constant of the file. */
+function numberOf(timeout, sourceCode) {
+  if (timeout.type !== "Identifier") {
+    return isNumber(timeout) ? timeout : null;
+  }
+
+  return constantNumber(timeout, sourceCode.getScope(timeout));
 }
 
 export default {
@@ -138,7 +185,7 @@ export default {
       raised:
         "Timeout of {{timeout}} ms is above the {{max}} ms limit; remove the wait the test sits in (a client's pause, a retry, a poll) instead of outlasting it",
       unreadable:
-        "Timeout is not a number literal, so nothing holds it to the {{max}} ms limit; write the number or drop the override",
+        "Timeout is neither a number nor a constant of this file set to one, so nothing holds it to the {{max}} ms limit; write the number or drop the override",
     },
   },
   create(context) {
@@ -148,7 +195,9 @@ export default {
     const max = context.options[0]?.max ?? DEFAULT_MAX_MS;
 
     function check(timeout) {
-      if (!isNumber(timeout)) {
+      const number = numberOf(timeout, context.sourceCode);
+
+      if (!number) {
         context.report({
           node: timeout,
           messageId: "unreadable",
@@ -156,11 +205,11 @@ export default {
         });
         return;
       }
-      if (timeout.value > max) {
+      if (number.value > max) {
         context.report({
           node: timeout,
           messageId: "raised",
-          data: { timeout: String(timeout.value), max: String(max) },
+          data: { timeout: String(number.value), max: String(max) },
         });
       }
     }
